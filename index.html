@@ -1,47 +1,66 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>My InboxVault - Save Codes</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My InboxVault</title>
 <style>
-body{font-family:Arial;padding:15px;background:#f6f8fa}
-input,button{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #ccc;font-size:16px}
-button{background:#1f883d;color:white;border:none;font-weight:bold}
-.card{background:white;padding:12px;border-radius:10px;margin-top:10px}
+body{font-family:Arial;background:#f2f2f2;padding:20px;text-align:center}
+.box{background:white;padding:20px;border-radius:15px;max-width:400px;margin:auto;box-shadow:0 0 10px #ccc}
+input{width:90%;padding:12px;margin:8px 0;border:1px solid #ccc;border-radius:8px}
+button{width:95%;padding:12px;background:#6a0dad;color:white;border:none;border-radius:8px;font-size:16px}
+.item{background:#f9f9f9;padding:10px;margin:10px 0;border-radius:8px;text-align:left}
+#lock{position:fixed;top:0;left:0;width:100%;height:100%;background:#6a0dad;color:white;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999}
+#lock input{width:200px;text-align:center}
 </style>
 </head>
 <body>
-<h1>My InboxVault</h1>
-<p>Save your important codes here</p>
-<input id="title" placeholder="Title e.g. GitHub code">
+<div id="lock">
+<h1>🛡️ InboxVault</h1>
+<p>Enter Shield PIN</p>
+<input type="password" id="pin" placeholder="PIN is 1234">
+<button onclick="unlock()">Unlock Shield</button>
+<p id="err"></p>
+</div>
+<div class="box">
+<h2>🛡️ My InboxVault</h2>
+<p>Secure Storage</p>
+<input id="title" placeholder="Title e.g. Netflix">
 <input id="code" placeholder="Code e.g. 58091176">
-<button onclick="saveCode()">Save Code</button>
-<input id="search" placeholder="Search..." oninput="showCodes()">
+<button onclick="save()">Save Code</button>
 <div id="list"></div>
+</div>
 <script>
-let codes = JSON.parse(localStorage.getItem('vault') || '[]');
-function saveCode(){
-  let t=document.getElementById('title').value;
-  let c=document.getElementById('code').value;
-  if(!t||!c){alert('Type title and code');return;}
-  codes.unshift({title:t,code:c,date:new Date().toLocaleString()});
-  localStorage.setItem('vault',JSON.stringify(codes));
-  document.getElementById('title').value='';
-  document.getElementById('code').value='';
-  showCodes();
+function unlock(){
+if(document.getElementById('pin').value=='1234'){
+document.getElementById('lock').style.display='none';
+}else{
+document.getElementById('err').innerText='Wrong PIN! Try 1234';
 }
-function showCodes(){
-  let q=document.getElementById('search').value.toLowerCase();
-  let html='';
-  codes.forEach((item,i)=>{
-    if(item.title.toLowerCase().includes(q)||item.code.includes(q)){
-      html+=`<div class="card"><b>${item.title}</b><br>${item.code}<br><small>${item.date}</small><br><button onclick="delCode(${i})" style="background:red">Delete</button></div>`;
-    }
-  });
-  document.getElementById('list').innerHTML=html||'<p>No codes yet</p>';
 }
-function delCode(i){codes.splice(i,1);localStorage.setItem('vault',JSON.stringify(codes));showCodes();}
-showCodes();
+function save(){
+let t=document.getElementById('title').value;
+let c=document.getElementById('code').value;
+if(!t||!c){alert('Fill both');return;}
+let data=JSON.parse(localStorage.getItem('vault')||'[]');
+data.push({t,c});
+localStorage.setItem('vault',JSON.stringify(data));
+show();
+document.getElementById('title').value='';
+document.getElementById('code').value='';
+}
+function show(){
+let data=JSON.parse(localStorage.getItem('vault')||'[]');
+let h='';
+data.forEach((d,i)=>{ h+=`<div class="item"><b>${d.t}</b><br>${d.c} <button onclick="del(${i})" style="width:auto;padding:5px;background:red">Delete</button></div>` });
+document.getElementById('list').innerHTML=h;
+}
+function del(i){
+let data=JSON.parse(localStorage.getItem('vault')||'[]');
+data.splice(i,1);
+localStorage.setItem('vault',JSON.stringify(data));
+show();
+}
+show();
 </script>
 </body>
 </html>
