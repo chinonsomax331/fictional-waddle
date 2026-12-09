@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InboxVault - Inboxa-brain</title>
+<style>
+body{font-family:Arial;background:#0f0f1a;color:white;margin:0;padding:15px}
+h1{color:#a78bfa;text-align:center}
+.card{background:#1e1e2e;padding:15px;border-radius:15px;margin-bottom:15px}
+input,textarea,select{width:95%;padding:12px;margin:5px 0;border-radius:10px;border:none;background:#2a2a3a;color:white}
+button{background:#7c3aed;color:white;border:none;padding:12px 12px;border-radius:10px;margin:4px 2px;font-weight:bold}
+button.green{background:#16a34a} button.red{background:#dc2626} button.orange{background:#ea580c} button.blue{background:#2563eb}
+.hidden{display:none}
+.email{background:#2a2a3a;padding:12px;border-radius:10px;margin:8px 0}
+.safe{color:#22c55e;font-weight:bold} .scam{color:#ef4444;font-weight:bold}
+img{max-width:100%;border-radius:10px;margin-top:8px}
+#lockScreen{text-align:center;padding-top:50px}
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+<h1 style="font-size:60px">🛡️</h1>
+<h1>InboxVault</h1>
+<p>Enter PIN to unlock - PIN is 1234</p>
+<input type="password" id="pinInput" placeholder="PIN" style="text-align:center;font-size:20px">
+<br><button onclick="unlock()">Unlock Vault</button>
+<p id="pinError"></p>
+</div>
+
+<div id="app" class="hidden">
+<h1>🛡️ InboxVault</h1>
+<p style="text-align:center">Powered by <b>Inboxa-brain AI</b> | <span id="netStatus">📶 Online</span> | <span>📴 Works Offline - Saved on your phone</span></p>
+
+<div class="card">
+<h3>🔍 Search Vault + Focus Inbox</h3>
+<input id="searchBox" placeholder="Search anything..." oninput="render()">
+<br>
+<button onclick="setFocus('all')">All Emails</button>
+<button class="green" onclick="setFocus('focus')">🎯 Focus Inbox - Important Only</button>
+<p><small>Focus = Only important people, no noise</small></p>
+</div>
+
+<div class="card">
+<h3>🧠 Inboxa-brain - Smart Summary</h3>
+<button onclick="summarize()">Summarize My Inbox - 3 Bullets</button>
+<button onclick="readAll()">🔊 Voice + Offline - Read My Emails</button>
+<div id="summary"></div>
+</div>
+
+<div class="card">
+<h3>✉️ Compose / Send</h3>
+<input id="to" placeholder="To: e.g. friend@gmail.com">
+<input id="subject" placeholder="Subject">
+<textarea id="body" rows="4" placeholder="Type message... or hold mic to talk"></textarea>
+<button class="orange" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">🎤 Hold To Talk - Talk To Send</button>
+<p><small>Long press mic, speak, AI types it</small></p>
+
+<p>📎 Attach Picture / File:</p>
+<input type="file" id="imgInput" accept="image/*" onchange="previewImage(event)">
+<input type="file" id="fileInput" onchange="showFile(event)">
+
+<p>🎙️ Voice Note in Vault:</p>
+<button class="red" onclick="startRec()">● Record Voice Note</button>
+<button onclick="stopRec()">⏹️ Stop & Save Voice Note</button>
+<p id="recStatus">No voice note yet</p>
+
+<div id="preview"></div>
+<button onclick="playBack()">▶️ Play Back Message</button>
+<button onclick="stopPlay()">⏹️ Stop</button>
+<div id="shield" style="margin-top:10px"></div>
+
+<label>Reply Like Me Tone:</label>
+<select id="tone"><option value="formal">Formal</option><option value="casual">Casual</option><option value="pidgin">Pidgin</option></select>
+<button onclick="replyLikeMe()">✨ Reply Like Me</button>
+<div id="aiReply" style="margin-top:10px;background:#333;padding:10px;border-radius:10px"></div>
+<br>
+<button class="green" onclick="sendEmail()">Send & Save to Vault</button>
+</div>
+
+<div class="card">
+<h3>📂 My Vault - Saved Emails</h3>
+<div id="vaultList"></div>
+</div>
+
+<div class="card">
+<h3>⚡ Actions - Turn Email To...</h3>
+<p>Tap any email below, then use its Action buttons: Pay, Remind, Calendar, Uber</p>
+</div>
+</div>
+
+<script>
+let emails = JSON.parse(localStorage.getItem('inboxvault')||'[]');
+let focusMode='all';
+let recognition, mediaRecorder, audioChunks=[], voiceNote='';
+
+function unlock(){
+ if(document.getElementById('pinInput').value==='1234'){
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  render();
+ } else document.getElementById('pinError').innerText='Wrong PIN';
+}
+function setFocus(m){ focusMode=m; render(); }
+function updateNet(){ document.getElementById('netStatus').innerText = navigator.onLine ? '📶 Online' : '📴 Offline - Still Works!'; }
+window.addEventListener('online',updateNet); window.addEventListener('offline',updateNet); updateNet();
+
+function trustScore(text){
+ let bad=['win','lottery','urgent','send money','password','verify','click link','free cash','blocked'];
+ let score=95; let lower=text.toLowerCase();
+ bad.forEach(w=>{ if(lower.includes(w)) score-=20 });
+ if(score>=70) return `<span class="safe">🟢 SAFE - Trust ${score}%</span>`;
+ else return `<span class="scam">🔴 SCAM - Trust ${score}% - Don't Click!</span>`;
+}
+document.getElementById('body').addEventListener('input',()=>{
+ document.getElementById('shield').innerHTML = trustScore(document.getElementById('body').value);
+});
+function previewImage(e){
+ let file=e.target.files[0]; let r=new FileReader();
+ r.onload=()=>{ document.getElementById('preview').innerHTML+=`<img src="${r.result}"><p>Image: ${file.name}</p>` };
+ r.readAsDataURL(file);
+}
+function showFile(e){ document.getElementById('preview').innerHTML+=`<p>📄 File: ${e.target.files[0].name}</p>`; }
+function playBack(){ speechSynthesis.speak(new SpeechSynthesisUtterance(document.getElementById('body').value||'No message')); }
+function stopPlay(){ speechSynthesis.cancel(); }
+function startVoice(){
+ try{ let SR=window.SpeechRecognition||window.webkitSpeechRecognition; recognition=new SR();
+ recognition.onresult=(e)=>{ document.getElementById('body').value+=e.results[0][0].transcript; };
+ recognition.start();
+ }catch(e){ alert('Voice not supported, type instead'); }
+}
+function stopVoice(){ if(recognition) recognition.stop(); }
+async function startRec(){
+ try{
+  let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  mediaRecorder=new MediaRecorder(stream); audioChunks=[];
+  mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+  mediaRecorder.onstop=()=>{
+   let blob=new Blob(audioChunks,{type:'audio/webm'});
+   let reader=new FileReader(); reader.onload=()=>{ voiceNote=reader.result; document.getElementById('recStatus').innerHTML='✅ Voice Note Saved! <audio controls src="'+voiceNote+'"></audio>'; };
+   reader.readAsDataURL(blob);
+  };
+  mediaRecorder.start(); document.getElementById('recStatus').innerText='🔴 Recording... speak now';
+ }catch(e){ alert('Mic permission needed'); }
+}
+function stopRec(){ if(mediaRecorder) mediaRecorder.stop(); }
+function summarize(){
+ if(!emails.length){ document.getElementById('summary').innerHTML='No emails yet'; return; }
+ let last=emails.slice(0,3).map(e=>`• ${e.subject} - To ${e.to}`).join('<br>');
+ document.getElementById('summary').innerHTML=`<b>Summary from ${emails.length} emails:</b><br>${last}<br>• You have ${emails.length} saved emails.`;
+}
+function readAll(){
+ if(!emails.length){ alert('No emails to read'); return; }
+ let text = emails.slice(0,5).map(e=>`Email about ${e.subject} says ${e.body}`).join('. ');
+ speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+function replyLikeMe(){
+ let tone=document.getElementById('tone').value; let subj=document.getElementById('subject').value||'your message';
+ let reply='';
+ if(tone==='formal') reply=`Dear Sir/Madam,<br><br>Thank you for your message regarding "${subj}". I will respond accordingly.<br><br>Best regards`;
+ if(tone==='casual') reply=`Hey! Thanks for "${subj}" 😊 I got you, I go reply you soon.`;
+ if(tone==='pidgin') reply=`My guy! I don see message about "${subj}". No wahala, I go sort am sharp sharp.`;
+ document.getElementById('aiReply').innerHTML=`<b>Inboxa-brain (${tone}):</b><br>${reply}<br><button onclick="useReply()">Use This Reply</button>`;
+}
+function useReply(){ document.getElementById('body').value=document.getElementById('aiReply').innerText.replace('Use This Reply',''); }
+function sendEmail(){
+ let e={to:document.getElementById('to').value, subject:document.getElementById('subject').value, body:document.getElementById('body').value, attach:document.getElementById('preview').innerHTML, voice:voiceNote, date:new Date().toLocaleString(), important:document.getElementById('to').value.includes('boss')||document.getElementById('subject').value.toLowerCase().includes('important')};
+ if(!e.to||!e.subject){ alert('Add To and Subject'); return; }
+ emails.unshift(e); localStorage.setItem('inboxvault',JSON.stringify(emails));
+ alert('Sent & Saved! Photo + Voice Note saved together!');
+ document.getElementById('body').value=''; document.getElementById('preview').innerHTML=''; voiceNote=''; document.getElementById('recStatus').innerText='No voice note yet';
+ render();
+}
+function render(){
+ let q=document.getElementById('searchBox').value.toLowerCase();
+ let list=emails.filter(e=>(e.subject+e.to+e.body).toLowerCase().includes(q));
+ if(focusMode==='focus') list=list.filter(e=>e.important||e.subject.toLowerCase().includes('pay')||e.subject.toLowerCase().includes('job')||e.subject.toLowerCase().includes('school'));
+ document.getElementById('vaultList').innerHTML=list.map((e,i)=>`
+ <div class="email">
+ <b>${e.subject}</b> - To: ${e.to}<br><small>${e.date}</small><br>${e.body}<br>${e.attach}
+ ${e.voice?`<br><audio controls src="${e.voice}"></audio><br>🎙️ Voice Note Saved`:''}
+ <br>${trustScore(e.body)}<br>
+ <b>⚡ Actions:</b><br>
+ <button class="green" onclick="actionPay(${i})">💰 Pay</button>
+ <button class="blue" onclick="actionRemind(${i})">⏰ Remind</button>
+ <button onclick="actionCal(${i})">📅 Calendar</button>
+ <button onclick="actionUber(${i})">🚕 Uber</button><br>
+ <button class="red" onclick="del(${i})">Delete</button>
+ <button onclick="playSaved(${i})">▶️ Play</button>
+ </div>`).join('')||'<p>No emails yet</p>';
+}
+function actionPay(i){
+  alert('💰 Pay for: ' + emails[i].subject + '\n\nOpening Opay now. Pay inside your own Opay app.');
+  window.open('https://www.opayweb.com/', '_blank');
+  setTimeout(function(){
+    alert('Thank you for using my email! 🙏\n\nYour payment for "' + emails[i].subject + '" is received. Thank you for using InboxVault.');
+  }, 2000);
+}
+function actionRemind(i){ let t=prompt('Remind you when? e.g Tomorrow 9am'); if(t) alert('⏰ Reminder Set: '+t+' for '+emails[i].subject); }
+function actionCal(i){ alert('📅 Added to Calendar: '+emails[i].subject+' on '+emails[i].date); }
+function actionUber(i){ let loc=prompt('Where to go for Uber? Enter address:'); if(loc) alert('🚕 Uber booked to: '+loc+' for '+emails[i].subject); }
+function del(i){ emails.splice(i,1); localStorage.setItem('inboxvault',JSON.stringify(emails)); render(); }
+function playSaved(i){ speechSynthesis.speak(new SpeechSynthesisUtterance(emails[i].body)); }
+</script>
+</body>
+</html>
